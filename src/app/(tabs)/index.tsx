@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { format } from 'date-fns';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -15,7 +16,9 @@ import { homeGreeting } from '@/domain/encouragement';
 import { dailyDogMessage, homeContext } from '@/domain/dogVoice';
 import { occurrencesOn } from '@/domain/schedule';
 import type { DateKey, Marker } from '@/domain/types';
-import { useActiveDog, useDogData } from '@/store/appStore';
+import { activeWalk, elapsedMs, formatElapsed } from '@/domain/walkTimer';
+import { useNow } from '@/hooks/useNow';
+import { useActiveDog, useAppStore, useDogData } from '@/store/appStore';
 import { Space, useTheme } from '@/theme/theme';
 
 export default function WalksScreen() {
@@ -83,6 +86,8 @@ export default function WalksScreen() {
         onAnother={() => setMessageOffset(messageOffset + 1)}
       />
 
+      <WalkNowCard dogName={dog.name} />
+
       <Card>
         <View style={{ gap: Space.md }}>
           <Row style={{ justifyContent: 'space-between' }}>
@@ -137,6 +142,46 @@ export default function WalksScreen() {
         <Button kind="secondary" label="New schedule" style={{ flex: 1 }} onPress={() => router.push('/schedules/edit')} />
       </Row>
     </Screen>
+  );
+}
+
+/**
+ * Optional "Start walk". While a walk is running it becomes a live timer card
+ * that leads back to the walk screen and "Returned back home".
+ */
+function WalkNowCard({ dogName }: { dogName: string }) {
+  const theme = useTheme();
+  const data = useDogData();
+  const walk = activeWalk(data.walks);
+  const now = useNow(1000, !!walk);
+
+  if (!walk) {
+    return (
+      <View style={{ gap: 6 }}>
+        <Button
+          label={`Start walk with ${dogName}`}
+          icon={<Ionicons name="paw" size={18} color={theme.onPrimary} />}
+          accessibilityHint="Starts a walk timer. You add reactions and successes when you're back home."
+          onPress={() => {
+            useAppStore.getState().startWalk();
+            router.push('/walk/active');
+          }}
+        />
+        <T variant="caption" tone="muted" center>Optional · times your walk, even with the phone locked</T>
+      </View>
+    );
+  }
+
+  return (
+    <Card tint={theme.primarySoft} onPress={() => router.push('/walk/active')} accessibilityLabel="Walk in progress, open walk">
+      <Row style={{ justifyContent: 'space-between' }}>
+        <View style={{ flex: 1 }}>
+          <T variant="bodyStrong">Walk in progress</T>
+          <T variant="caption" tone="secondary">{"Tap when you're back home"}</T>
+        </View>
+        <T variant="title" style={{ fontVariant: ['tabular-nums'] }}>{formatElapsed(elapsedMs(walk, now))}</T>
+      </Row>
+    </Card>
   );
 }
 

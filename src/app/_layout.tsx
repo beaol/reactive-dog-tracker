@@ -54,6 +54,7 @@ export default function RootLayout() {
         <Stack.Protected guard={hasDogs}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="walk/[key]" options={{ title: 'Walk' }} />
+          <Stack.Screen name="walk/active" options={{ title: 'Walk in progress' }} />
           <Stack.Screen name="walk/new" options={{ presentation: 'modal', title: 'Add a walk' }} />
           <Stack.Screen name="marker" options={{ presentation: 'modal', title: 'Log a moment' }} />
           <Stack.Screen name="schedules/index" options={{ title: 'Walk schedules' }} />

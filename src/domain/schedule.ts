@@ -38,6 +38,8 @@ function walkToOccurrence(walk: Walk): WalkOccurrence {
     walkId: walk.id,
     skipped: !!walk.skipped,
     notes: walk.notes,
+    startedAt: walk.startedAt,
+    endedAt: walk.endedAt,
   };
 }
 

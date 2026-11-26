@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { DogSays } from '@/components/DogSays';
 import { TimeField } from '@/components/inputs';
 import { MarkerPill } from '@/components/WalkCard';
 import { Button } from '@/components/ui/Button';
@@ -11,14 +12,17 @@ import { confirm } from '@/components/ui/confirm';
 import { Card, EmptyState, Row, Screen, SectionHeader } from '@/components/ui/Layout';
 import { T } from '@/components/ui/Typography';
 import { formatTime, fromDateKey } from '@/domain/dates';
+import { pickMessage } from '@/domain/dogVoice';
 import { describeRecurrence, resolveOccurrence } from '@/domain/schedule';
 import { SUCCESS_RESPONSES } from '@/domain/types';
-import { useAppStore, useDogData } from '@/store/appStore';
+import { formatDuration } from '@/domain/walkTimer';
+import { useActiveDog, useAppStore, useDogData } from '@/store/appStore';
 import { Space, useTheme } from '@/theme/theme';
 
 export default function WalkDetail() {
   const theme = useTheme();
-  const { key } = useLocalSearchParams<{ key: string }>();
+  const { key, returned } = useLocalSearchParams<{ key: string; returned?: string }>();
+  const dog = useActiveDog();
   const data = useDogData();
   const occurrence = resolveOccurrence(key, data.schedules, data.walks);
   const [editingTime, setEditingTime] = useState(false);
@@ -37,16 +41,48 @@ export default function WalkDetail() {
   const markers = data.markers.filter((m) => occurrence.walkId && m.walkId === occurrence.walkId);
   const triggers = new Map(data.triggers.map((t) => [t.id, t]));
   const log = (kind: 'reactive' | 'success') => router.push({ pathname: '/marker', params: { key: occurrence.key, kind } });
+  const duration = formatDuration(occurrence);
+  const inProgress = !!occurrence.startedAt && !occurrence.endedAt;
+  // Moments added after a timed walk ended were remembered later, so their log time isn't when they happened.
+  const loggedAfter = (createdAt: string) => !!occurrence.endedAt && createdAt > occurrence.endedAt;
 
   return (
     <Screen edges={[]}>
       <Stack.Screen options={{ title: occurrence.title }} />
+      {returned === '1' && dog && (
+        <>
+          <Card tint={theme.primarySoft}>
+            <View style={{ gap: Space.sm }}>
+              <T variant="title">Welcome home 🏡</T>
+              <T>
+                {duration ? `You were out for ${duration}. ` : ''}Take a breath first. Then add anything that stood out — reactions
+                and successes — as you remember them. A calm walk with nothing to add counts too.
+              </T>
+            </View>
+          </Card>
+          <DogSays dog={dog} message={pickMessage('walkHome', occurrence.key)} mood="happy" />
+        </>
+      )}
+      {inProgress && (
+        <Card tint={theme.primarySoft}>
+          <View style={{ gap: Space.sm }}>
+            <T variant="bodyStrong">This walk is in progress</T>
+            <T tone="secondary">{"Enjoy it. You can add reactions and successes once you're back home."}</T>
+            <Button small label="Open walk timer" onPress={() => router.push('/walk/active')} style={{ alignSelf: 'flex-start' }} />
+          </View>
+        </Card>
+      )}
       <Card>
         <View style={{ gap: Space.sm }}>
           <T variant="title">{occurrence.title}</T>
           <T tone="secondary">
             {format(fromDateKey(occurrence.date), 'EEEE, MMMM d, yyyy')} · {formatTime(occurrence.time)}
           </T>
+          {occurrence.startedAt && occurrence.endedAt && (
+            <T tone="secondary">
+              ⏱ Walked {format(new Date(occurrence.startedAt), 'p')}–{format(new Date(occurrence.endedAt), 'p')} · {duration}
+            </T>
+          )}
           {schedule && <T variant="caption" tone="muted">Repeats: {describeRecurrence(schedule.recurrence)}</T>}
           {editingTime ? (
             <View style={{ gap: Space.sm }}>
@@ -62,7 +98,15 @@ export default function WalkDetail() {
       <SectionHeader title="Moments on this walk" />
       {markers.length === 0 ? (
         <Card>
-          <EmptyState emoji="🌤️" title="Nothing logged yet" body="Add a reaction or a success whenever something happens — even calm walks are worth noting." />
+          <EmptyState
+            emoji="🌤️"
+            title="Nothing logged yet"
+            body={
+              occurrence.endedAt
+                ? 'Did anything stand out? Add reactions and successes as you remember them — or leave it empty for a calm walk.'
+                : 'Add a reaction or a success whenever something happens — even calm walks are worth noting.'
+            }
+          />
         </Card>
       ) : (
         markers.map((m) => {
@@ -73,8 +117,7 @@ export default function WalkDetail() {
                 <MarkerPill marker={m} trigger={triggers.get(m.triggerId)} />
                 <T variant="caption" tone="secondary">
                   {m.kind === 'reactive' ? `Intensity ${m.intensity} of 10` : `${response?.emoji} ${response?.label}`}
-                  {' · '}
-                  {format(new Date(m.createdAt), 'p')}
+                  {!loggedAfter(m.createdAt) && ` · ${format(new Date(m.createdAt), 'p')}`}
                 </T>
                 {m.note && <T>{m.note}</T>}
               </View>
@@ -83,10 +126,11 @@ export default function WalkDetail() {
         })
       )}
 
-      <Row gap={Space.sm}>
+      {!inProgress && <Row gap={Space.sm}>
         <Button kind="reactive" label="Add reaction" style={{ flex: 1 }} onPress={() => log('reactive')} />
         <Button kind="success" label="Add success" style={{ flex: 1 }} onPress={() => log('success')} />
-      </Row>
+      </Row>}
+      {returned === '1' && <Button kind="secondary" label="Done" onPress={() => router.back()} />}
 
       <TextField
         label="Walk notes"
@@ -101,7 +145,7 @@ export default function WalkDetail() {
         {occurrence.skipped ? (
           <Button kind="secondary" label="We did walk after all" onPress={() => updateWalk(occurrence.key, { skipped: false })} />
         ) : (
-          markers.length === 0 && <Button kind="secondary" label="Skip this walk" onPress={() => updateWalk(occurrence.key, { skipped: true })} />
+          markers.length === 0 && !occurrence.startedAt && <Button kind="secondary" label="Skip this walk" onPress={() => updateWalk(occurrence.key, { skipped: true })} />
         )}
         <Button
           kind="danger"

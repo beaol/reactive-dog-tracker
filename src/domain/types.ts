@@ -70,6 +70,13 @@ export interface Walk {
   scheduleId?: string;
   skipped?: boolean;
   notes?: string;
+  /**
+   * Set by "Start walk" (ISO timestamp). The timer is derived from this, so it
+   * keeps counting while the phone is locked or the app is closed.
+   */
+  startedAt?: string;
+  /** Set by "Returned back home". A walk with `startedAt` but no `endedAt` is in progress. */
+  endedAt?: string;
   createdAt: string;
 }
 
@@ -125,6 +132,8 @@ export interface WalkOccurrence {
   walkId?: string;
   skipped: boolean;
   notes?: string;
+  startedAt?: string;
+  endedAt?: string;
 }
 
 export const SUCCESS_RESPONSES: { value: SuccessResponse; label: string; emoji: string }[] = [

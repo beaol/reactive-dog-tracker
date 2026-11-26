@@ -37,7 +37,11 @@ export type VoiceCategory =
   /** Regular logging, no clear change. */
   | 'steady'
   /** Every walk planned today was skipped. */
-  | 'restDay';
+  | 'restDay'
+  /** While a timed walk is in progress. */
+  | 'onWalk'
+  /** Just back home from a timed walk, before reflecting on it. */
+  | 'walkHome';
 
 export const VOICE_CATEGORIES: VoiceCategory[] = [
   'general',
@@ -52,6 +56,8 @@ export const VOICE_CATEGORIES: VoiceCategory[] = [
   'mixed',
   'steady',
   'restDay',
+  'onWalk',
+  'walkHome',
 ];
 
 export interface DogMessage {
@@ -265,6 +271,32 @@ export const DOG_MESSAGES: DogMessage[] = [
     () => 'A lazy day sounds perfect. Napping helps my brain hold on to everything we practised.'),
   m('rest-settle', 'restDay', 'recovery',
     () => "Skipping a walk isn't skipping training. Calm days are what let my body settle."),
+
+  // ── During a timed walk ──────────────────────────────────────────────────
+  m('walk-no-logging', 'onWalk', 'emotionalMirror',
+    () => "No need to write anything down while we're out. Just be here with me — we'll remember the important bits together at home."),
+  m('walk-sniff', 'onWalk', 'sniffing',
+    () => 'Let me sniff as much as I like. Slow and sniffy is my favourite kind of walk.'),
+  m('walk-space', 'onWalk', 'threshold',
+    () => 'If something worries me, a bit more distance is all I need. Turning around is always allowed.'),
+  m('walk-signals', 'onWalk', 'bodyLanguage',
+    () => "Watch my ears and my body more than the street. I'll tell you early if I'm getting worried."),
+  m('walk-treats', 'onWalk', 'counterConditioning',
+    () => 'When I spot something scary, a treat right then helps me feel better about it.'),
+  m('walk-curve', 'onWalk', 'leash',
+    () => 'A loose leash and a curve around others helps me feel like I have choices.'),
+
+  // ── Back home, before reflecting ─────────────────────────────────────────
+  m('home-glad', 'walkHome', 'caregiver',
+    () => "Whatever happened out there, I'm glad we're home together. Thank you for taking me."),
+  m('home-nap', 'walkHome', 'sleep',
+    () => "Time for water and a nap for me. Sleep helps me hold on to the good bits of our walk."),
+  m('home-calm-counts', 'walkHome', 'slowProgress',
+    () => 'If it was a quiet walk, that counts too. Calm walks are where I get braver.'),
+  m('home-tell-it', 'walkHome', 'emotion',
+    () => "If I got worried out there, please write it down kindly. I wasn't being bad — I was telling you something."),
+  m('home-safe-spot', 'walkHome', 'safePlace',
+    () => "I'm going to my favourite spot to settle. Coming home to somewhere safe helps my body calm down."),
 ];
 
 /** The researched fact behind a message. */

@@ -11,6 +11,11 @@ All data stays **on the device** — no account, no server, no cloud.
   "Romanian street dog") and get a drawn cartoon portrait with coat options.
 - **Walk calendar** — week strip / month grid; walks come from **daily or weekly
   schedules** or one-off entries; skip or edit any single occurrence.
+- **Start walk** (optional) — a button on the home screen starts a walk timer. It's based on the
+  start time, so it keeps counting while the phone is locked or the app is closed. Starting near a
+  planned walk (within 2 hours) uses that walk instead of adding a new one. Nothing is logged while
+  you're out: **Returned back home** opens a calm review where you add reactions and successes.
+  See `src/domain/walkTimer.ts` and `src/app/walk/active.tsx`.
 - **Markers** on walks:
   - *Reaction* with intensity 1–10 (1 = stiff & unresponsive, 10 = lots of barking/growling)
   - *Success* — noticed a trigger and looked away / checked in / sniffed / did something else

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, Row } from "@/components/ui/Layout";
 import { T } from "@/components/ui/Typography";
 import { formatTime } from "@/domain/dates";
+import { formatDuration } from "@/domain/walkTimer";
 import type { Marker, Trigger, WalkOccurrence } from "@/domain/types";
 import { Radius, Space, useTheme } from "@/theme/theme";
 
@@ -94,9 +95,11 @@ export function WalkCard({
                   <T variant="caption" tone="muted">
                     {occurrence.skipped
                       ? "Skipped — rest days are okay"
-                      : occurrence.scheduleId
-                        ? "Scheduled"
-                        : "One-off walk"}
+                      : occurrence.startedAt && !occurrence.endedAt
+                        ? "⏱ In progress"
+                        : `${occurrence.scheduleId ? "Scheduled" : "One-off walk"}${
+                            formatDuration(occurrence) ? ` · ⏱ ${formatDuration(occurrence)}` : ""
+                          }`}
                   </T>
                 </Row>
               </View>
@@ -121,7 +124,8 @@ export function WalkCard({
           )}
         </Pressable>
 
-        {!occurrence.skipped && (
+        {/* During a timed walk, moments are added afterwards — at home. */}
+        {!occurrence.skipped && !(occurrence.startedAt && !occurrence.endedAt) && (
           <Row gap={Space.sm}>
             <Button
               small

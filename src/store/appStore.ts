@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 
-import { toDateKey } from '@/domain/dates';
+import { nowTime, toDateKey } from '@/domain/dates';
 import { newId } from '@/domain/ids';
-import { parseOccurrenceKey } from '@/domain/schedule';
+import { occurrencesOn, parseOccurrenceKey } from '@/domain/schedule';
+import { activeWalk, plannedWalkToStart } from '@/domain/walkTimer';
 import type {
   DateKey,
   Dog,
@@ -72,6 +73,13 @@ interface AppState {
   ensureWalk(occurrenceKey: string): string | undefined;
   updateWalk(occurrenceKey: string, patch: Partial<Pick<Walk, 'time' | 'title' | 'notes' | 'skipped'>>): void;
   deleteWalk(occurrenceKey: string): void;
+
+  // Timed walks ("Start walk" → "Returned back home")
+  /** Starts (or returns) the walk in progress; uses a planned walk close to now when there is one. */
+  startWalk(): Walk;
+  finishWalk(walkId: string): void;
+  /** Stops the timer without keeping it: removes an empty one-off walk, otherwise just clears the timing. */
+  cancelWalk(walkId: string): void;
 
   // Markers
   addMarker(occurrenceKey: string, input: NewMarker): Marker | undefined;
@@ -269,7 +277,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         // it), so deleting means "skip" + clear its markers.
         mutate((d) => ({
           ...d,
-          walks: d.walks.map((w) => (w.id === walkId ? { ...w, skipped: true, notes: undefined } : w)),
+          walks: d.walks.map((w) => (w.id === walkId ? { ...w, skipped: true, notes: undefined, startedAt: undefined, endedAt: undefined } : w)),
           markers: d.markers.filter((m) => m.walkId !== walkId),
         }));
         return;
@@ -279,6 +287,57 @@ export const useAppStore = create<AppState>()((set, get) => {
         walks: d.walks.filter((w) => w.id !== walkId),
         markers: d.markers.filter((m) => m.walkId !== walkId),
       }));
+    },
+
+    // ── Timed walks ──────────────────────────────────────────────────────
+    startWalk() {
+      const data = requireData();
+      const running = activeWalk(data.walks);
+      if (running) return running;
+
+      const now = new Date();
+      const date = toDateKey(now);
+      const startedAt = now.toISOString();
+      const planned = plannedWalkToStart(occurrencesOn(date, data.schedules, data.walks), data.markers, nowTime(now));
+      const walkId = planned ? get().ensureWalk(planned.key) : undefined;
+
+      let walk: Walk;
+      if (walkId) {
+        mutate((d) => ({
+          ...d,
+          walks: d.walks.map((w) => (w.id === walkId ? { ...w, startedAt, endedAt: undefined, skipped: false } : w)),
+        }));
+        walk = requireData().walks.find((w) => w.id === walkId)!;
+      } else {
+        walk = { id: newId('wlk_'), date, time: nowTime(now), title: 'Walk', startedAt, createdAt: startedAt };
+        mutate((d) => ({ ...d, walks: [...d.walks, walk] }));
+      }
+      // Save right away: a locked phone may close the app before the debounced write.
+      flushDogDataSaves().catch(() => {});
+      return walk;
+    },
+
+    finishWalk(walkId) {
+      const endedAt = nowIso();
+      mutate((d) => ({
+        ...d,
+        walks: d.walks.map((w) => (w.id === walkId && w.startedAt && !w.endedAt ? { ...w, endedAt } : w)),
+      }));
+      flushDogDataSaves().catch(() => {});
+    },
+
+    cancelWalk(walkId) {
+      mutate((d) => {
+        const walk = d.walks.find((w) => w.id === walkId);
+        if (!walk) return d;
+        const hasHistory = !!walk.notes || d.markers.some((m) => m.walkId === walkId);
+        if (!walk.scheduleId && !hasHistory) return { ...d, walks: d.walks.filter((w) => w.id !== walkId) };
+        return {
+          ...d,
+          walks: d.walks.map((w) => (w.id === walkId ? { ...w, startedAt: undefined, endedAt: undefined } : w)),
+        };
+      });
+      flushDogDataSaves().catch(() => {});
     },
 
     // ── Markers ──────────────────────────────────────────────────────────
